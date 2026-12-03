@@ -1,0 +1,19 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function isMember(coupleId) { return signedIn() && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.coupleId == coupleId; }
+    match /{kind}/{uid}/{fileName=**} {
+      allow read: if signedIn() && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.coupleId != null && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.coupleId == firestore.get(/databases/(default)/documents/users/$(uid)).data.coupleId;
+      allow write: if signedIn() && uid == request.auth.uid && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('(image/.*|video/(mp4|webm)|audio/(webm|mp4))');
+    }
+    match /{kind}/{coupleId}/{fileName=**} {
+      allow read: if isMember(coupleId);
+      allow write: if isMember(coupleId) && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('(image/.*|video/(mp4|webm)|audio/(webm|mp4))');
+    }
+    match /photobooth/{sessionId}/{uid}/{fileName=**} {
+      allow read: if signedIn() && firestore.get(/databases/(default)/documents/photoboothSessions/$(sessionId)).data.coupleId == firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.coupleId;
+      allow write: if signedIn() && uid == request.auth.uid && firestore.get(/databases/(default)/documents/photoboothSessions/$(sessionId)).data.coupleId == firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.coupleId && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('(image/.*|video/(mp4|webm)|audio/(webm|mp4))');
+    }
+  }
+}
